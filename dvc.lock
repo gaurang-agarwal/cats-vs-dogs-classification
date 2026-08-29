@@ -1,0 +1,67 @@
+schema: '2.0'
+stages:
+  download_data:
+    cmd: python src/data/download.py --params params.yaml --output-dir data/raw
+    deps:
+    - path: src/data/download.py
+      hash: md5
+      md5: 0b35480c9fbc805544b0761ca8f69205
+      size: 3573
+    params:
+      params.yaml:
+        data.dataset_url: 
+          https://download.microsoft.com/download/3/E/1/3E1C3F21-ECDB-4869-8368-6DEBA77B919F/kagglecatsanddogs_5340.zip
+        data.images_per_class: 2000
+        data.seed: 42
+    outs:
+    - path: data/raw/cat
+      hash: md5
+      md5: 090895fad59b74c30fadcb3163a67436.dir
+      size: 62451152
+      nfiles: 2000
+    - path: data/raw/dog
+      hash: md5
+      md5: 79f4d65b1ebba6986bb37b303409d8a4.dir
+      size: 74113147
+      nfiles: 2000
+  preprocess:
+    cmd: python src/data/preprocess.py --params params.yaml --input-dir data/raw
+      --output-dir data/processed
+    deps:
+    - path: data/raw/cat
+      hash: md5
+      md5: 090895fad59b74c30fadcb3163a67436.dir
+      size: 62451152
+      nfiles: 2000
+    - path: data/raw/dog
+      hash: md5
+      md5: 79f4d65b1ebba6986bb37b303409d8a4.dir
+      size: 74113147
+      nfiles: 2000
+    - path: src/data/preprocess.py
+      hash: md5
+      md5: e5fe9289f3eb1b17cdcf45a23923d672
+      size: 2501
+    params:
+      params.yaml:
+        data.image_size: 224
+        data.seed: 42
+        data.test_split: 0.1
+        data.train_split: 0.8
+        data.val_split: 0.1
+    outs:
+    - path: data/processed/test
+      hash: md5
+      md5: c26e7cafde34f6bd49b31b56b43f62e7.dir
+      size: 8155915
+      nfiles: 400
+    - path: data/processed/train
+      hash: md5
+      md5: 993e1b3eb40b26048a1a7d43b93cc3eb.dir
+      size: 65754508
+      nfiles: 3200
+    - path: data/processed/val
+      hash: md5
+      md5: 0ada8bfb4816c90e3760e92949db757d.dir
+      size: 8209569
+      nfiles: 400

@@ -1,0 +1,63 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull built image
+        run: docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.event.workflow_run.head_sha }}
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+
+      - name: Load image into kind cluster
+        run: |
+          kind load docker-image ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.event.workflow_run.head_sha }} --name chart-testing
+
+      - name: Deploy to Kubernetes
+        run: |
+          sed "s#IMAGE_PLACEHOLDER#${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.event.workflow_run.head_sha }}#" deploy/k8s/deployment.yaml > /tmp/deployment.yaml
+          kubectl apply -f /tmp/deployment.yaml
+          kubectl apply -f deploy/k8s/service.yaml
+          kubectl rollout status deployment/cats-dogs-classifier --timeout=180s
+
+      - name: Port-forward service
+        run: |
+          kubectl port-forward svc/cats-dogs-classifier 8000:80 &
+          sleep 5
+
+      - name: Run smoke tests
+        run: |
+          chmod +x scripts/smoke_test.sh
+          BASE_URL=http://localhost:8000 IMAGE_PATH=tests/fixtures/sample_cat.jpg ./scripts/smoke_test.sh
+
+      - name: Describe pods on failure
+        if: failure()
+        run: |
+          kubectl get pods -o wide
+          kubectl describe deployment/cats-dogs-classifier
+          kubectl logs -l app=cats-dogs-classifier --tail=200

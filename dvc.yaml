@@ -1,0 +1,29 @@
+stages:
+  download_data:
+    cmd: python src/data/download.py --params params.yaml --output-dir data/raw
+    deps:
+      - src/data/download.py
+    params:
+      - data.dataset_url
+      - data.images_per_class
+      - data.seed
+    outs:
+      - data/raw/cat
+      - data/raw/dog
+
+  preprocess:
+    cmd: python src/data/preprocess.py --params params.yaml --input-dir data/raw --output-dir data/processed
+    deps:
+      - src/data/preprocess.py
+      - data/raw/cat
+      - data/raw/dog
+    params:
+      - data.image_size
+      - data.train_split
+      - data.val_split
+      - data.test_split
+      - data.seed
+    outs:
+      - data/processed/train
+      - data/processed/val
+      - data/processed/test
