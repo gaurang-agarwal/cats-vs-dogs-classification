@@ -50,7 +50,10 @@ jobs:
           fi
           echo "$HOME/.local/bin" >> $GITHUB_PATH
           export PATH="$HOME/.local/bin:$PATH"
-          kind get clusters | grep -q "^mlops-assignment2$" || kind create cluster --name mlops-assignment2
+          if ! kind get clusters | grep -q "^mlops-assignment2$"; then
+            printf 'apiVersion: kind.x-k8s.io/v1alpha4\nkind: Cluster\nnodes:\n- role: control-plane\n  extraPortMappings:\n  - containerPort: 30080\n    hostPort: 8000\n' > /tmp/kind-config.yaml
+            kind create cluster --name mlops-assignment2 --config /tmp/kind-config.yaml
+          fi
 
       - name: Load image into kind cluster
         run: |
@@ -62,12 +65,6 @@ jobs:
           kubectl apply -f /tmp/deployment.yaml
           kubectl apply -f deploy/k8s/service.yaml
           kubectl rollout status deployment/cats-dogs-classifier --timeout=180s
-
-      - name: Port-forward service
-        run: |
-          pkill -f "kubectl port-forward" || true
-          kubectl port-forward svc/cats-dogs-classifier 8000:80 &
-          sleep 5
 
       - name: Run smoke tests
         run: |
