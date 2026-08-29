@@ -36,8 +36,23 @@ jobs:
       - name: Pull built image
         run: docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.event.workflow_run.head_sha }}
 
-      - name: Create kind cluster
-        uses: helm/kind-action@v1
+      - name: Ensure kind is installed and create cluster
+        run: |
+          mkdir -p $HOME/.local/bin
+          if ! command -v kind &> /dev/null && [ ! -f $HOME/.local/bin/kind ]; then
+            echo "Installing kind..."
+            if [[ "$OSTYPE" == "darwin"* ]]; then
+              ARCH=$(uname -m)
+              curl -Lo $HOME/.local/bin/kind https://github.com/kubernetes-sigs/kind/releases/download/v0.22.0/kind-darwin-${ARCH}
+            else
+              curl -Lo $HOME/.local/bin/kind https://github.com/kubernetes-sigs/kind/releases/download/v0.22.0/kind-linux-amd64
+            fi
+            chmod +x $HOME/.local/bin/kind
+          fi
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          export PATH="$HOME/.local/bin:$PATH"
+          kind delete cluster --name chart-testing || true
+          kind create cluster --name chart-testing
 
       - name: Load image into kind cluster
         run: |
