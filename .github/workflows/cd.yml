@@ -24,7 +24,6 @@ jobs:
       - name: Clean up previous execution state
         run: |
           pkill -f "kubectl port-forward" || true
-          kind delete cluster --name chart-testing || true
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -51,12 +50,11 @@ jobs:
           fi
           echo "$HOME/.local/bin" >> $GITHUB_PATH
           export PATH="$HOME/.local/bin:$PATH"
-          kind delete cluster --name chart-testing || true
-          kind create cluster --name chart-testing
+          kind get clusters | grep -q "^mlops-assignment2$" || kind create cluster --name mlops-assignment2
 
       - name: Load image into kind cluster
         run: |
-          kind load docker-image ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.event.workflow_run.head_sha }} --name chart-testing
+          kind load docker-image ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.event.workflow_run.head_sha }} --name mlops-assignment2
 
       - name: Deploy to Kubernetes
         run: |
@@ -83,8 +81,8 @@ jobs:
           kubectl describe deployment/cats-dogs-classifier
           kubectl logs -l app=cats-dogs-classifier --tail=200 || true
 
-      - name: Teardown deployment and cluster
-        if: always()
+      - name: Teardown deployment and cluster on failure
+        if: failure()
         run: |
           pkill -f "kubectl port-forward" || true
-          kind delete cluster --name chart-testing || true
+          kind delete cluster --name mlops-assignment2 || true
