@@ -192,11 +192,22 @@ functions.
 ## M4 — CD Pipeline & Deployment (`.github/workflows/cd.yml`)
 
 Deployment target: Kubernetes (`deploy/k8s/deployment.yaml` +
-`service.yaml`). The CD workflow triggers after a successful CI run on
-`main`, spins up an ephemeral `kind` cluster in the runner, loads the image
+`service.yaml`). The CD workflow runs on **GitHub Self-Hosted Runners** (`runs-on: self-hosted`) after a successful CI run on
+`main`. It performs pre-execution cleanup, spins up an ephemeral `kind` cluster on the self-hosted runner, loads the image
 that CI just pushed, applies the manifests, waits for rollout, then runs
 `scripts/smoke_test.sh` against the deployed service (health check + one
-prediction call). The job fails if the smoke test fails.
+prediction call). Upon completion, it tears down the deployment and `kind` cluster to free resources.
+
+### Running a Self-Hosted Runner
+1. Download and extract the GitHub Actions runner package into `actions-runner/`.
+2. Register the runner using your GitHub repository token:
+   ```bash
+   ./config.sh --url https://github.com/gaurang-agarwal/cats-vs-dogs-classification --token <YOUR_RUNNER_TOKEN>
+   ```
+3. Start the runner process:
+   ```bash
+   ./run.sh
+   ```
 
 To run the same deployment locally against `kind`, see "Running Locally"
 step 9 above.
